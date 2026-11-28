@@ -1,0 +1,30 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Interactive India State Map</title><link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"><style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f8;color:#172333;font:16px Arial}header{background:#153454;color:white;padding:16px}h1{font-size:21px;margin:0 0 5px}header p{margin:0;font-size:13px;color:#dce6f1}main{max-width:950px;margin:auto;padding:12px}.panel{background:white;border:1px solid #dce2e8;border-radius:10px;padding:12px;margin-bottom:10px}.row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}#selected{font-weight:bold;font-size:19px;color:#a20e20}.hint,#status,footer{font-size:12px;color:#657384;margin-top:5px}button{border:0;border-radius:8px;padding:10px 14px;background:#153f6b;color:white;font-weight:bold}#map{height:70vh;min-height:440px;border:1px solid #d5dce5;border-radius:10px;position:relative}.leaflet-tooltip{font-weight:bold}.compass{position:absolute;z-index:1000;top:14px;right:14px;width:82px;height:82px;border-radius:50%;background:rgba(255,255,255,.94);border:2px solid #b51d2a;box-shadow:0 1px 8px #0003;color:#172333;font-weight:bold;pointer-events:none}
+.compass span{position:absolute;font-size:12px}.compass .north{top:4px;left:34px;color:#b00016}.compass .south{bottom:4px;left:35px}.compass .east{right:7px;top:33px}.compass .west{left:7px;top:33px}.compass .needle{top:23px;left:33px;color:#b00016;font-size:19px}
+@media(max-width:520px){#map{height:65vh;min-height:410px}h1{font-size:18px}}
+</style></head><body><header><h1>India – Interactive State Map</h1><p>Tap or click any state or union territory to select it</p></header><main>
+<div class="panel"><div class="row"><div><div id="selected">No state selected</div><div class="hint">State and UT boundaries are red. Selected region is highlighted.</div></div><button onclick="clearSelection()">Clear selection</button></div><div id="status">Loading map boundaries…</div></div>
+<div id="map">
+<div class="compass" aria-label="Compass directions">
+  <span class="north">N</span><span class="east">E</span>
+  <span class="south">S</span><span class="west">W</span>
+  <span class="needle">▲</span>
+</div>
+</div><footer>Boundary data: Natural Earth regional layer via PiSpace Maps (public domain; generalised, not survey-grade). Map tiles © OpenStreetMap contributors.</footer></main>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script><script>
+const map=L.map('map').setView([22.8,79.2],4.4);
+L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:10,attribution:'© OpenStreetMap contributors'}).addTo(map);
+let layer=null,selected=null;
+function nameOf(f){let p=f.properties||{};return p.name_en||p.NAME_1||p.shapeName||p.name||p.NAME||p.admin||'Unnamed region'}
+function style(){return {color:'#d21f2b',weight:1.8,fillColor:'#f8f9fb',fillOpacity:.55}}
+function choose(l,f){if(selected)layer.resetStyle(selected);selected=l;l.setStyle({color:'#a00012',weight:3.2,fillColor:'#e53945',fillOpacity:.8});l.bringToFront();let n=nameOf(f);document.getElementById('selected').textContent=n;document.getElementById('status').textContent='Selected: '+n}
+function clearSelection(){if(selected&&layer)layer.resetStyle(selected);selected=null;document.getElementById('selected').textContent='No state selected';document.getElementById('status').textContent='Tap a state or union territory.'}
+async function init(){try{
+ let r=await fetch('https://maps.pispace.eu/data-download/?file=india-regions.geojson&set=india');if(!r.ok)throw Error('Boundary data request failed');
+ let d=await r.json();let fs=(d.features||[]).filter(f=>{let p=f.properties||{};let c=(p.country||p.admin||p.sovereign||'').toLowerCase();return c.includes('india')||p.iso_a2==='IN'||p.adm0_a3==='IND'||p.iso_a3==='IND'});
+ if(!fs.length)fs=d.features||[];
+ layer=L.geoJSON({type:'FeatureCollection',features:fs},{style,onEachFeature:(f,l)=>{let n=nameOf(f);l.bindTooltip(n,{sticky:true});l.on('click',()=>choose(l,f));l.on('mouseover',e=>{if(l!==selected)e.target.setStyle({weight:2.6,fillOpacity:.75})});l.on('mouseout',()=>{if(l!==selected)layer.resetStyle(l)})}}).addTo(map);
+ map.fitBounds(layer.getBounds(),{padding:[8,8]});document.getElementById('status').textContent='Map loaded. Select a state or union territory.';
+ }catch(e){document.getElementById('status').textContent='Unable to load boundaries. Check internet connection and reload.'}}
+init();
+</script></body></html>
